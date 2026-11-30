@@ -4805,3 +4805,44 @@ window.SEED_ACCESSORIES = [
     if (m.series === 'E系列' || m.series === 'V20系列') m.owner = '赵雨薇';
   });
 })();
+
+/* ===== 工程产品（2026年德施曼工程出货基准价格表 · 自 2026-05-22 起执行）===== */
+window.SEED_ENGINEERS = [
+ { no: 1, type: '公寓锁', model: 'G107', innerModel: 'G107', shipPrice: 220, directorPrice: null, fakePrice: 150, colors: '典雅黑', lockBody: '电子锁体', card: '标配IC卡或身份证', remark: 'G2网关：100元（出货基准价）\n发卡器：220元（出货基准价）\n指纹录入仪：600元（出货基准价）', id: 'EG01' },
+ { no: 2, type: '公寓锁', model: 'G107(P)', innerModel: 'G107(P)', shipPrice: 260, directorPrice: null, fakePrice: 150, colors: '典雅黑', lockBody: '电子锁体', card: '标配IC卡或身份证', remark: '', id: 'EG02' },
+ { no: 3, type: '执手款', model: 'G106（单机款）', innerModel: 'G106', shipPrice: 250, directorPrice: 200, fakePrice: 150, colors: '典雅黑', lockBody: '电子锁体', card: '标配CPU卡（兼容IC卡）', remark: '预留智能家居接口（55*23*9mm）\nE25(电商)=G106', id: 'EG03' },
+ { no: 4, type: '执手款', model: 'G106（单机款）', innerModel: 'G106-S', shipPrice: 220, directorPrice: 150, fakePrice: 150, colors: '典雅黑', lockBody: '机械锁体', card: '标配IC卡', remark: '预留智能家居接口', id: 'EG04' },
+ { no: 5, type: '执手款', model: 'G106（联网款）', innerModel: 'G106(W)', shipPrice: 280, directorPrice: 230, fakePrice: 150, colors: '典雅黑', lockBody: '电子锁体', card: '标配CPU卡（兼容IC卡）', remark: '预留智能家居接口', id: 'EG05' },
+ { no: 6, type: '执手款', model: 'G106（联网款）', innerModel: 'G106(W)-S', shipPrice: 250, directorPrice: 180, fakePrice: 150, colors: '典雅黑', lockBody: '机械锁体', card: '标配IC卡', remark: '预留智能家居接口', id: 'EG06' },
+ { no: 7, type: '执手款', model: 'G100', innerModel: 'G100', shipPrice: 350, directorPrice: null, fakePrice: 240, colors: '星夜金\n高端黑', lockBody: '机械锁体', card: '标配IC卡', remark: 'E16=G100', id: 'EG07' },
+ { no: 8, type: '执手款', model: 'G111（单机款）', innerModel: 'G111(W)', shipPrice: 430, directorPrice: null, fakePrice: 280, colors: '星夜金\n高端黑', lockBody: '电子锁体', card: '标配CPU卡', remark: '预留智能家居可插拔模块(40*30*9mm)\n无呼吸灯\nE10=G111', id: 'EG08' },
+ { no: 9, type: '执手款', model: 'G111（联网款）', innerModel: 'G111(C)', shipPrice: 450, directorPrice: null, fakePrice: 280, colors: '星夜金\n高端黑', lockBody: '电子锁体', card: '标配CPU卡', remark: '标配呼吸灯', id: 'EG09' },
+ { no: 10, type: '基本全自动', model: 'G305', innerModel: 'G305', shipPrice: 350, directorPrice: 320, fakePrice: 300, colors: '星爵黑', lockBody: '机械锁体', card: '标配CPU卡（兼容IC卡）', remark: '单电池款（4200mAh）专款，主推\n预留智能家居接口（28*25*1.6mm）', id: 'EG10' },
+ { no: 11, type: '基本全自动', model: 'G306', innerModel: 'G306', shipPrice: 350, directorPrice: 300, fakePrice: null, colors: '高端黑', lockBody: '机械锁体', card: '标配CPU卡', remark: '单电池款（4200mAh）\n预留智能家居接口', id: 'EG11' },
+ { no: 12, type: '基本全自动', model: 'G5P', innerModel: 'G5P', shipPrice: 720, directorPrice: null, fakePrice: 450, colors: '高端黑', lockBody: '电子锁体', card: '标配CPU', remark: '单电池款（5000mah）\n预留智能家居接口(40*30*9mm)', id: 'EG12' },
+ { no: 13, type: '基本全自动', model: 'G300', innerModel: 'G300', shipPrice: 780, directorPrice: null, fakePrice: 400, colors: '高端黑', lockBody: '机械锁体', card: '标配IC卡', remark: '拟下市', id: 'EG13' },
+ { no: 14, type: '猫眼全自动', model: 'G505', innerModel: 'G505', shipPrice: 530, directorPrice: 500, fakePrice: 300, colors: '星爵黑', lockBody: '机械锁体', card: '标配CPU卡（兼容IC卡）', remark: '单电池款（4200mAh）专款，主推\n预留智能家居接口（28*25*1.6mm）\n猫眼+后屏（不支持主动查看视频）', id: 'EG14' },
+ { no: 15, type: '猫眼全自动', model: 'G506', innerModel: 'G506', shipPrice: 480, directorPrice: 400, fakePrice: null, colors: '高端黑', lockBody: '机械锁体', card: '标配CPU', remark: '单电池款（4200mAh）\n预留智能家居接口\n猫眼+后屏（4.5英寸）', id: 'EG15' },
+ { no: 16, type: '猫眼全自动', model: 'G500', innerModel: 'G500', shipPrice: 780, directorPrice: null, fakePrice: 350, colors: '高端黑', lockBody: '机械锁体', card: '标配IC卡', remark: '单电池款（4200mAh）\n猫眼+后屏（不支持远程通话）', id: 'EG16' },
+ { no: 17, type: '人脸全自动', model: 'G405', innerModel: 'G405', shipPrice: 400, directorPrice: 380, fakePrice: 300, colors: '星爵黑', lockBody: '机械锁体', card: '标配CPU卡', remark: '单电池款（4200mAh）\n预留智能家居接口', id: 'EG17' },
+ { no: 18, type: '人脸全自动', model: 'G406', innerModel: 'G406', shipPrice: 400, directorPrice: 350, fakePrice: null, colors: '高端黑', lockBody: '机械锁体', card: '标配CPU卡', remark: '单电池款（4200mAh）\n预留智能家居接口', id: 'EG18' },
+ { no: 19, type: '人脸全自动', model: 'G705', innerModel: 'G705', shipPrice: 650, directorPrice: 600, fakePrice: 300, colors: '星爵黑', lockBody: '机械锁体', card: '标配CPU卡（兼容IC卡）', remark: '单电池款（4200mAh）专款，主推\n预留智能家居接口（28*25*1.6mm）\n人脸+猫眼+后屏（不支持主动查看视频）', id: 'EG19' },
+ { no: 20, type: '人脸全自动', model: 'G706', innerModel: 'G706', shipPrice: 550, directorPrice: 450, fakePrice: null, colors: '高端黑', lockBody: '机械锁体', card: '标配CPU卡', remark: '单电池款（4200mAh）\n预留智能家居接口\n人脸+猫眼+后屏（4.5英寸）', id: 'EG20' },
+ { no: 21, type: '人脸全自动', model: 'G707', innerModel: 'G707', shipPrice: 450, directorPrice: null, fakePrice: null, colors: '典雅黑', lockBody: '电子锁体', card: '标配CPU卡', remark: '单电池款（5000mAh）\n预留智能家居接口\n人脸+猫眼+后屏（4英寸）', id: 'EG21' },
+ { no: 22, type: '人脸全自动', model: 'G7P', innerModel: 'G7P', shipPrice: 1000, directorPrice: null, fakePrice: 500, colors: '高端黑\n咖啡金', lockBody: '电子锁体', card: '标配CPU卡', remark: '单电池款（5000mAh）\n预留智能家居接口(40*30*9mm)；', id: 'EG22' },
+ { no: 23, type: '人脸全自动', model: 'G718', innerModel: 'G718', shipPrice: 1100, directorPrice: null, fakePrice: 450, colors: '高端黑', lockBody: '机械锁体', card: '标配IC卡', remark: '拟下市', id: 'EG23' },
+ { no: 24, type: '人脸全自动', model: 'G50FMax', innerModel: 'G50FMax', shipPrice: 1500, directorPrice: null, fakePrice: 500, colors: '幻夜黑', lockBody: '电子锁体', card: '标配CPU卡', remark: '双电池款（5000+3900mAh）\n非哨兵款，人脸+猫眼+后屏；', id: 'EG24' },
+ { no: 25, type: '人脸全自动', model: 'Q50FMax（shotax）', innerModel: 'Q50FMax（shotax）', shipPrice: 1700, directorPrice: null, fakePrice: 500, colors: '幻夜黑', lockBody: '电子锁体', card: '无卡', remark: '双电池款（5000+3900mAh）\n哨兵款，人脸+猫眼+后屏', id: 'EG25' },
+ { no: 26, type: '人脸全自动', model: 'K77', innerModel: 'K77', shipPrice: 3500, directorPrice: null, fakePrice: 1599, colors: '星爵黑', lockBody: '电子锁体', card: '无卡', remark: '哨兵款，人脸+猫眼+后屏', id: 'EG26' },
+ { no: 27, type: '嵌入式款', model: 'G708', innerModel: 'G708', shipPrice: 800, directorPrice: 650, fakePrice: null, colors: '黑色', lockBody: '电子锁体', card: '标配CPU卡', remark: '门嵌款，单电池款（5000mAh）\n预留智能家居接口\n人脸+猫眼+后屏（4英寸）', id: 'EG27' },
+ { no: 28, type: '嵌入式款', model: 'G709', innerModel: 'G709', shipPrice: 950, directorPrice: 800, fakePrice: null, colors: '黑色', lockBody: '电子锁体', card: '标配CPU卡', remark: '墙嵌款，单电池款（5000mAh）\n预留智能家居接口\n人脸+猫眼+后屏（4英寸）', id: 'EG28' }
+];
+window.SEED_ENGINEER_META = {
+  title: '2026年德施曼工程出货基准价格表',
+  effectiveDate: '2026-05-22',
+  notes: [
+    '本价格表自2026年5月22日起执行，如以上价格更新，则以公司最新下发版本为准；',
+    '本价格表严禁非授权外传；',
+    'K77、R9、K80等高端款机型需先行公司备案，批量价格可单项再议。'
+  ]
+};

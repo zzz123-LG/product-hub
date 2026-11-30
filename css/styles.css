@@ -520,3 +520,8 @@ table.list:not(.fake-table) tbody tr:hover td:nth-child(5), table.list:not(.fake
 .trend-chips .chip b:hover { opacity: 1; color: #c0392b; }
 .trend-chart-wrap { position: relative; height: 320px; }
 #view-trend .price-table svg.spark { display: block; }
+
+/* ===== 工程产品 ===== */
+table.eng-table { min-width: 1100px; }
+table.eng-table td.eng-remark { white-space: normal; min-width: 200px; max-width: 340px; font-size: .8rem; color: var(--muted); line-height: 1.55; }
+table.eng-table tbody tr { cursor: default; }

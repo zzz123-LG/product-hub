@@ -82,13 +82,14 @@ const NAVS = [
   { id: 'fakeLock', label: '假锁中心', group: '核心模块', badge: 'fake' },
   { id: 'accessories', label: '配件定价', group: '核心模块', badge: 'acc' },
   { id: 'trend', label: '价格趋势', group: '核心模块' },
+  { id: 'eng', label: '工程产品', group: '核心模块', badge: 'eng' },
   { id: 'import', label: '导入识别', group: '治理与集成', badge: 'rec' },
   { id: 'quality', label: '数据质量', group: '治理与集成' },
   { id: 'bin', label: '回收站', group: '治理与集成', need: ['admin'] },
 ];
 const VIEW_ALIAS = {}; // 视图均独立
 const PAGE_TITLES = {
-  dashboard: '总览', products: '产品中心', fakeLock: '假锁中心', accessories: '配件定价', trend: '价格趋势',
+  dashboard: '总览', products: '产品中心', fakeLock: '假锁中心', accessories: '配件定价', trend: '价格趋势', eng: '工程产品',
   import: '导入识别', review: '审核中心', quality: '数据质量', bin: '回收站', settings: '数据字典',
 };
 const PAGE_SUBS = {
@@ -97,6 +98,7 @@ const PAGE_SUBS = {
   fakeLock: '假锁（演示/陈列锁）与真锁型号的对应关系',
   accessories: '把手款 / 全自动 / 高端款通用配件 + 锁体及边条价格',
   trend: '四期《线上线下价格拉通版》价格走势 · 降价/持平/涨价一览',
+  eng: '工程出货基准价格体系 · 出货价 / 总监批复价 / 假锁基准价',
   import: '上传 Excel/CSV → 自动抽取字段 → 人工校对确认后入库',
   review: '新建与重大修改需审核通过后生效，防止错误信息污染搜索与决策',
   quality: '缺字段、长期未更新、无负责人、重复产品 — 持续治理',
@@ -160,10 +162,14 @@ function seedDB() {
   };
 }
 
+function ensureEngineers() {
+  if (!DB.engineers || !Array.isArray(DB.engineers)) DB.engineers = (window.SEED_ENGINEERS || []).map(e => ({ ...e }));
+  if (!DB.engineerMeta && window.SEED_ENGINEER_META) DB.engineerMeta = JSON.parse(JSON.stringify(window.SEED_ENGINEER_META));
+}
 function loadDB() {
   try {
     const raw = localStorage.getItem(LS_KEY);
-    if (raw) { DB = JSON.parse(raw); if (DB && DB.products) { if (!DB.fakeMaps) DB.fakeMaps = (window.SEED_FAKEMAP || []).map(m => ({ ...m })); if (!DB.accessories) DB.accessories = (window.SEED_ACCESSORIES || []).map(a => ({ ...a })); applySeedFakeOwners(); return; } }
+    if (raw) { DB = JSON.parse(raw); if (DB && DB.products) { if (!DB.fakeMaps) DB.fakeMaps = (window.SEED_FAKEMAP || []).map(m => ({ ...m })); if (!DB.accessories) DB.accessories = (window.SEED_ACCESSORIES || []).map(a => ({ ...a })); ensureEngineers(); applySeedFakeOwners(); return; } }
     /* 版本迁移：当前 key 不存在时，自动从所有旧版本 key（v{当前-1} ~ v1）继承数据，避免升级丢数据 */
     const curV = parseInt((LS_KEY.match(/(\d+)$/) || [0, 0])[1], 10);
     for (let v = curV - 1; v >= 1; v--) {
@@ -175,6 +181,7 @@ function loadDB() {
             DB = oldDB;
             if (!DB.fakeMaps) DB.fakeMaps = (window.SEED_FAKEMAP || []).map(m => ({ ...m }));
             if (!DB.accessories) DB.accessories = (window.SEED_ACCESSORIES || []).map(a => ({ ...a }));
+            ensureEngineers();
             applySeedOwners(); applySeedFakeOwners();
             saveDB();
             try { localStorage.removeItem('pim_data_v' + v); } catch (e2) { /* ignore */ }
@@ -184,7 +191,7 @@ function loadDB() {
       }
     }
   } catch (e) { /* ignore */ }
-  DB = seedDB(); applySeedOwners(); applySeedFakeOwners(); saveDB();
+  DB = seedDB(); applySeedOwners(); applySeedFakeOwners(); ensureEngineers(); saveDB();
 }
 /* 假锁负责人指定：E系列 / V20系列 → 赵雨薇（幂等，所有启动/云端覆盖路径都会执行） */
 function applySeedFakeOwners() {
@@ -345,6 +352,7 @@ function renderNav() {
     if (n.badge === 'locks') return DB.products.filter(p => LOCK_SERIES.includes(p.fields.series)).length;
     if (n.badge === 'fake') return (DB.fakeMaps || []).length;
     if (n.badge === 'acc') return (DB.accessories || []).length;
+    if (n.badge === 'eng') return (DB.engineers || []).length;
     if (n.badge === 'pend') return pendingCount();
     if (n.badge === 'rec') return DB.recQueue.filter(r => r.status === 'pending').length;
     return 0;
@@ -403,7 +411,7 @@ function go(v) {
   const viewId = VIEW_ALIAS[v] || v;
   $$('.view').forEach(s => s.classList.remove('active'));
   $('#view-' + viewId).classList.add('active');
-  ({ dashboard: renderDashboard, products: renderProducts, fakeLock: renderFakeLock, accessories: renderAccessories, trend: renderTrend, import: renderImport, review: renderReview, quality: renderQuality, bin: renderBin, settings: renderSettings })[viewId]();
+  ({ dashboard: renderDashboard, products: renderProducts, fakeLock: renderFakeLock, accessories: renderAccessories, trend: renderTrend, eng: renderEng, import: renderImport, review: renderReview, quality: renderQuality, bin: renderBin, settings: renderSettings })[viewId]();
   window.scrollTo(0, 0);
 }
 const pendingCount = () => DB.products.filter(p => p.recordStatus === 'pending').length;
@@ -695,6 +703,161 @@ function openAccModal(a) {
   };
 }
 
+
+/* =========================================================
+ * 工程产品：工程出货基准价格体系
+ * ======================================================= */
+let engState = { q: '', type: '', lockBody: '' };
+const nl2br = (s) => esc(s || '').replace(/\n/g, '<br>');
+
+function renderEng() {
+  ensureEngineers();
+  const el = $('#view-eng');
+  const all = DB.engineers;
+  const meta = DB.engineerMeta || {};
+  const types = [...new Set(all.map(e => e.type).filter(Boolean))];
+  const bodies = [...new Set(all.map(e => e.lockBody).filter(Boolean))];
+  const kw = engState.q.trim().toLowerCase();
+  const rows = all.filter(e =>
+    (!engState.type || e.type === engState.type) &&
+    (!engState.lockBody || e.lockBody === engState.lockBody) &&
+    (!kw || [e.model, e.innerModel, e.type, e.colors, e.card, e.remark].some(v => String(v || '').toLowerCase().includes(kw)))
+  );
+  const withDirector = all.filter(e => e.directorPrice !== null && e.directorPrice !== undefined && e.directorPrice !== '').length;
+  const shipPrices = all.map(e => Number(e.shipPrice)).filter(v => !isNaN(v));
+  const pMin = shipPrices.length ? Math.min(...shipPrices) : 0;
+  const pMax = shipPrices.length ? Math.max(...shipPrices) : 0;
+  el.innerHTML = `
+    <div class="page-head">
+      <div>
+        <h1>工程产品</h1>
+        <div class="sub">${esc(meta.title || '工程出货基准价格表')} · 自 ${esc(meta.effectiveDate || '—')} 起执行 · 共 ${rows.length} 个型号</div>
+      </div>
+      <div class="actions">
+        <button class="btn" data-act="exportEng">导出</button>
+        <button class="btn primary" data-act="addEng" ${can('editAll') ? '' : 'disabled title="无权限"'}>＋ 新增型号</button>
+      </div>
+    </div>
+    <div class="stat-grid">
+      <div class="card stat-card"><div class="label">型号总数</div><div class="value">${all.length}</div><div class="delta">工程出货基准价格体系</div></div>
+      <div class="card stat-card"><div class="label">产品类型</div><div class="value">${types.length}</div><div class="delta">${types.map(esc).join(' / ')}</div></div>
+      <div class="card stat-card"><div class="label">含总监批复价</div><div class="value" style="color:var(--accent)">${withDirector}</div><div class="delta">占 ${all.length ? Math.round(withDirector / all.length * 100) : 0}%</div></div>
+      <div class="card stat-card"><div class="label">出货基准价区间</div><div class="value">¥${pMin}–${pMax}</div><div class="delta">单套 · 不含安装</div></div>
+    </div>
+    <div class="toolbar">
+      <input id="engQ" type="search" placeholder="搜索型号 / 颜色 / 备注…" value="${esc(engState.q)}" style="max-width:260px">
+      <select id="engType"><option value="">全部类型</option>${types.map(t => `<option ${engState.type === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
+      <select id="engBody"><option value="">全部锁体</option>${bodies.map(t => `<option ${engState.lockBody === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
+      <span class="spacer"></span>
+      <span class="count-tip">共 ${rows.length} 项</span>
+    </div>
+    <div class="table-wrap">
+      <table class="list eng-table"><thead><tr>
+        <th style="width:44px">#</th><th>类型</th><th>产品型号</th><th>内部型号</th><th>出货基准价</th><th>总监批复价</th><th>假锁基准价</th><th>颜色标配</th><th>锁体</th><th>标配卡</th><th>备注</th>${can('editAll') ? '<th style="width:100px">操作</th>' : ''}
+      </tr></thead><tbody>
+      ${rows.map(e => `
+        <tr data-id="${e.id}">
+          <td style="color:var(--muted)">${e.no}</td>
+          <td><span class="tag">${esc(e.type || '—')}</span></td>
+          <td><span class="model">${esc(e.model)}</span></td>
+          <td style="color:var(--muted)">${esc(e.innerModel || '—')}</td>
+          <td class="price">${fmtPrice(e.shipPrice)}</td>
+          <td class="price" style="color:${e.directorPrice ? 'var(--accent)' : 'var(--muted)'}">${fmtPrice(e.directorPrice)}</td>
+          <td class="price" style="color:var(--muted)">${fmtPrice(e.fakePrice)}</td>
+          <td>${nl2br(e.colors || '—')}</td>
+          <td>${esc(e.lockBody || '—')}</td>
+          <td>${esc(e.card || '—')}</td>
+          <td class="eng-remark">${nl2br(e.remark || '—')}</td>
+          ${can('editAll') ? `<td><button class="link-btn" data-eng-edit="${e.id}">编辑</button> <button class="link-btn danger" data-eng-del="${e.id}">删除</button></td>` : ''}
+        </tr>`).join('')}
+      ${rows.length ? '' : '<tr><td colspan="12" style="text-align:center;padding:48px 0;color:var(--muted)">无匹配型号</td></tr>'}
+      </tbody></table>
+    </div>
+    ${(meta.notes || []).length ? `<div class="card" style="margin-top:16px;padding:14px 18px">
+      <div style="font-size:.82rem;color:var(--muted);line-height:1.8">${(meta.notes || []).map(n => '· ' + esc(n)).join('<br>')}</div>
+    </div>` : ''}`;
+  $('#engQ', el).addEventListener('input', e => { engState.q = e.target.value; const pos = e.target.selectionStart; renderEng(); const q2 = $('#engQ', el); q2.focus(); q2.setSelectionRange(pos, pos); });
+  $('#engType', el).addEventListener('change', e => { engState.type = e.target.value; renderEng(); });
+  $('#engBody', el).addEventListener('change', e => { engState.lockBody = e.target.value; renderEng(); });
+  const addBtn = $('[data-act="addEng"]', el);
+  if (addBtn) addBtn.onclick = () => can('editAll') ? openEngModal(null) : toast('当前角色无编辑权限', 'err');
+  const expBtn = $('[data-act="exportEng"]', el);
+  if (expBtn) expBtn.onclick = () => exportEngineers();
+  $$('[data-eng-edit]', el).forEach(b => b.onclick = () => openEngModal(DB.engineers.find(x => x.id === b.dataset.engEdit)));
+  $$('[data-eng-del]', el).forEach(b => b.onclick = () => {
+    const e = DB.engineers.find(x => x.id === b.dataset.engDel);
+    if (e && confirm(`确认删除型号「${e.model}（${e.innerModel}）」？`)) {
+      DB.engineers = DB.engineers.filter(x => x.id !== e.id);
+      saveDB(); renderEng(); renderNav();
+      toast('型号已删除', 'ok');
+    }
+  });
+}
+
+function exportEngineers() {
+  ensureEngineers();
+  const head = ['#', '类型', '产品型号', '内部型号', '出货基准价（元/套）', '总监批复价（元/套）', '假锁基准价（元/套）', '颜色标配', '锁体', '标配卡', '备注'];
+  const data = DB.engineers.map(e => [e.no, e.type, e.model, e.innerModel, e.shipPrice ?? '', e.directorPrice ?? '', e.fakePrice ?? '', e.colors, e.lockBody, e.card, e.remark]);
+  const ws = XLSX.utils.aoa_to_sheet([head, ...data]);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '工程基准价');
+  XLSX.writeFile(wb, '工程产品基准价导出.xlsx');
+  toast('已导出', 'ok');
+}
+
+function openEngModal(e) {
+  const isNew = !e;
+  const d = e || { no: Math.max(0, ...DB.engineers.map(x => x.no || 0)) + 1, type: '', model: '', innerModel: '', shipPrice: null, directorPrice: null, fakePrice: null, colors: '', lockBody: '', card: '', remark: '' };
+  const num = (id) => { const v = $(id).value.trim(); return v === '' ? null : Number(v); };
+  const modal = $('#modalMask'), box = $('#modalBox');
+  box.className = 'modal';
+  box.innerHTML = `
+    <div class="modal-head"><h2>${isNew ? '＋ 新增工程型号' : '编辑工程型号'}</h2><button class="close">✕</button></div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-item"><label>序号</label><input id="egF-no" type="number" min="1" value="${d.no ?? ''}"></div>
+        <div class="form-item"><label>产品类型</label><input id="egF-type" value="${esc(d.type)}" placeholder="如 公寓锁 / 执手款 / 基本全自动" list="egTypeList"><datalist id="egTypeList">${['公寓锁','执手款','基本全自动','猫眼全自动','人脸全自动','嵌入式款'].map(t => `<option>${t}</option>`).join('')}</datalist></div>
+        <div class="form-item"><label>产品型号 <span class="req">*</span></label><input id="egF-model" value="${esc(d.model)}"></div>
+        <div class="form-item"><label>内部型号 <span class="req">*</span></label><input id="egF-inner" value="${esc(d.innerModel)}"></div>
+        <div class="form-item"><label>出货基准价（元/套） <span class="req">*</span></label><input id="egF-ship" type="number" step="0.01" min="0" value="${d.shipPrice ?? ''}"></div>
+        <div class="form-item"><label>总监批复价（元/套）</label><input id="egF-dir" type="number" step="0.01" min="0" value="${d.directorPrice ?? ''}"></div>
+        <div class="form-item"><label>假锁基准价（元/套）</label><input id="egF-fake" type="number" step="0.01" min="0" value="${d.fakePrice ?? ''}"></div>
+        <div class="form-item"><label>颜色标配</label><input id="egF-colors" value="${esc(d.colors)}" placeholder="多个颜色用换行分隔"></div>
+        <div class="form-item"><label>锁体</label><select id="egF-body"><option value="">—</option>${['电子锁体','机械锁体'].map(t => `<option ${d.lockBody === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+        <div class="form-item"><label>标配卡</label><input id="egF-card" value="${esc(d.card)}" placeholder="如 标配CPU卡（兼容IC卡）"></div>
+        <div class="form-item form-full"><label>备注</label><textarea id="egF-remark" rows="3">${esc(d.remark)}</textarea></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-x="cancel">取消</button>
+      <button class="btn primary" data-x="save">保存</button>
+    </div>`;
+  modal.classList.add('open');
+  const close = () => modal.classList.remove('open');
+  $('.close', box).onclick = close;
+  $('[data-x="cancel"]', box).onclick = close;
+  $('[data-x="save"]', box).onclick = () => {
+    const model = $('#egF-model').value.trim();
+    const innerModel = $('#egF-inner').value.trim();
+    const ship = num('#egF-ship');
+    if (!model || !innerModel || ship === null || isNaN(ship)) { toast('产品型号、内部型号、出货基准价为必填项', 'warn'); return; }
+    const rec = {
+      no: Number($('#egF-no').value) || d.no,
+      type: $('#egF-type').value.trim(),
+      model, innerModel,
+      shipPrice: ship,
+      directorPrice: num('#egF-dir'), fakePrice: num('#egF-fake'),
+      colors: $('#egF-colors').value.trim(),
+      lockBody: $('#egF-body').value,
+      card: $('#egF-card').value.trim(),
+      remark: $('#egF-remark').value.trim(),
+    };
+    if (isNew) DB.engineers.push({ id: uid(), ...rec });
+    else Object.assign(e, rec);
+    saveDB(); close(); renderEng(); renderNav();
+    toast(isNew ? '工程型号已添加' : '工程型号已更新', 'ok');
+  };
+}
 
 /* =========================================================
  * 看板
