@@ -1663,13 +1663,13 @@ function openEditor(p) {
       DB.products.unshift(np);
       notifyReviewers(np, `${ME.name} 提交了新产品 ${data.fields.model} 待审核`);
       saveDB(); modal.classList.remove('open');
-      toast(submitReview || !can('directPublish') ? '已提交审核，等待审核者确认' : '产品已创建并发布', 'ok');
+      toast(forcePending || !can('directPublish') ? '已提交审核，等待审核者确认' : '产品已创建并发布', 'ok');
       renderNav(); go('products');
     } else {
       const changes = diffFields(p.fields, data.fields);
       const customChanges = diffCustom(p.custom, data.custom);
       const major = changes.length + customChanges.length > 0;
-      if (submitReview || (!can('directPublish'))) {
+      if (forcePending || (!can('directPublish'))) {
         p.pendingData = { fields: data.fields, custom: data.custom, description: data.description, tags: data.tags };
         p.recordStatus = 'pending';
         notifyReviewers(p, `${ME.name} 提交了 ${p.fields.model} 的修改待审核`);
