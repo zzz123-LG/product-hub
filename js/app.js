@@ -253,11 +253,13 @@ async function pdfToRows(file) {
   const buf = await file.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
   const rows = [];
+  let textChars = 0;
   for (let p = 1; p <= pdf.numPages; p++) {
     const tc = await (await pdf.getPage(p)).getTextContent();
     const lines = new Map();
     tc.items.forEach(it => {
       if (!it.str || !it.str.trim()) return;
+      textChars += it.str.trim().length;
       const y = Math.round(it.transform[5] / 3) * 3;
       if (!lines.has(y)) lines.set(y, []);
       lines.get(y).push(it);
@@ -275,7 +277,63 @@ async function pdfToRows(file) {
       if (line.trim()) rows.push(line.split('	').map(s => s.trim()));
     });
   }
+  // 扫描图片版 PDF：几乎没有文字层 → 自动转 OCR 识别
+  if (textChars < 20) return ocrPdfRows(pdf);
   return rows;
+}
+
+/* 扫描版 PDF → OCR：逐页渲染成图片，tesseract.js 本地识别，按 y 聚行 / x 间隔切列 */
+async function ocrPdfRows(pdf) {
+  if (typeof Tesseract === 'undefined') throw new Error('OCR 识别库（tesseract.js）加载失败，请检查网络后刷新');
+  toast('检测到扫描版 PDF，正在 OCR 图片识别（首次使用需加载识别模型约 4MB，请耐心等待）…', 'ok');
+  const worker = await Tesseract.createWorker('chi_sim+eng', 1, {
+    workerPath: 'js/vendor/ocr/worker.min.js',
+    corePath: 'js/vendor/ocr',
+    langPath: 'js/vendor/ocr',
+    logger: () => {},
+  });
+  try {
+    const rows = [];
+    for (let p = 1; p <= pdf.numPages; p++) {
+      const page = await pdf.getPage(p);
+      const vp = page.getViewport({ scale: 2 });
+      const cv = document.createElement('canvas');
+      cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+      await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+      const ret = await worker.recognize(cv, {}, { blocks: true });
+      const data = ret.data || {};
+      const words = (data.words && data.words.length ? data.words
+        : (data.blocks || []).flatMap(b => b.paragraphs || []).flatMap(par => par.lines || []).flatMap(l => l.words || []));
+      const ws = words.filter(w => w.text && w.text.trim())
+        .map(w => ({ t: w.text.trim(), x: w.bbox.x0, x1: w.bbox.x1, y: (w.bbox.y0 + w.bbox.y1) / 2 }));
+      // 按 y 聚合成行（行高容差）
+      ws.sort((a, b) => a.y - b.y);
+      const lineBuckets = [];
+      for (const w of ws) {
+        const L = lineBuckets.find(l => Math.abs(l.y - w.y) < 14);
+        if (L) { L.ws.push(w); L.y = (L.y * L.n + w.y) / (L.n + 1); L.n++; }
+        else lineBuckets.push({ y: w.y, n: 1, ws: [w] });
+      }
+      lineBuckets.sort((a, b) => a.y - b.y);
+      // 行内按 x 排序，空隙大则切列
+      for (const L of lineBuckets) {
+        L.ws.sort((a, b) => a.x - b.x);
+        const cells = []; let cur = '', prevEnd = null;
+        for (const w of L.ws) {
+          if (prevEnd !== null && w.x - prevEnd > 16) { cells.push(cur); cur = ''; }
+          else if (cur) cur += ' ';
+          cur += w.t;
+          prevEnd = w.x1;
+        }
+        if (cur) cells.push(cur);
+        if (cells.some(c => /[A-Za-z0-9一-龥]/.test(c))) rows.push(cells.map(s => s.trim()));
+      }
+      toast(`OCR 识别中：第 ${p} / ${pdf.numPages} 页完成`, 'ok');
+    }
+    return rows;
+  } finally {
+    await worker.terminate();
+  }
 }
 
 /* ---------------- 导航 ---------------- */
