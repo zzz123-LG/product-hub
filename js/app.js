@@ -1321,8 +1321,6 @@ function renderDrawer() {
           <div class="f-value ${f[x.k] ? '' : 'empty'}">${x.k === 'status' && f[x.k] ? statusBadge(f[x.k]) : esc(f[x.k] || '未填写')}</div></div>`).join('')}
       </div>
       ${DB.customFields.length ? `<div class="section-title">自定义字段 <span class="hint">按产品线配置</span></div><div class="field-grid">${customHtml || '<span style="color:var(--muted);font-size:.85rem">该系列暂无自定义字段</span>'}</div>` : ''}
-      <div class="section-title">产品描述</div>
-      <div class="desc-box">${p.description || '<span style="color:var(--muted)">未填写</span>'}</div>
       <div class="section-title">标签</div>
       <div>${p.tags.map(t => `<span class="tag accent">${esc(t)}</span>`).join('') || '<span style="color:var(--muted)">无</span>'}</div>
       <div class="section-title">附件（${p.attachments.length}）<span class="hint">规格书 / 认证 / 报价 / 图片 / 竞品资料</span></div>
@@ -1443,7 +1441,6 @@ function openEditor(p) {
   const isNew = !p;
   const f0 = isNew ? {} : JSON.parse(JSON.stringify(p.fields));
   const c0 = isNew ? {} : JSON.parse(JSON.stringify(p.custom));
-  const d0 = isNew ? '<p></p>' : (p.description || '');
   const t0 = isNew ? [] : [...p.tags];
   const modal = $('#modalMask'), box = $('#modalBox');
   box.className = 'modal wide';
@@ -1473,12 +1470,6 @@ function openEditor(p) {
       <div class="form-grid" id="formGrid"></div>
       <div class="section-title">自定义字段 <span class="hint">随「产品系列」联动</span></div>
       <div class="form-grid" id="cfGrid"></div>
-      <div class="section-title">产品描述（富文本）</div>
-      <div class="rte-toolbar">
-        <button data-c="bold" title="加粗"><b>B</b></button><button data-c="italic" title="斜体"><i>I</i></button>
-        <button data-c="insertUnorderedList" title="列表">≡</button>
-      </div>
-      <div class="rte-area" id="edDesc" contenteditable="true"></div>
       <div class="section-title">标签</div>
       <div class="tags-input" id="tagsBox"><input id="tagInput" placeholder="输入标签后回车"></div>
       </div>
@@ -1603,9 +1594,6 @@ function openEditor(p) {
   renderCF();
   $('#formGrid [data-k="series"]', box)?.addEventListener('change', () => { renderCF(); });
 
-  $('#edDesc', box).innerHTML = d0;
-  $$('.rte-toolbar button', box).forEach(b => b.onclick = (e) => { e.preventDefault(); document.execCommand(b.dataset.c, false, null); $('#edDesc', box).focus(); });
-
   const tagsBox = $('#tagsBox', box), tagInput = $('#tagInput', box);
   function renderTags() {
     $$('.tag', tagsBox).forEach(t => t.remove());
@@ -1632,7 +1620,7 @@ function openEditor(p) {
     });
     const custom = {};
     $$('[data-cf]', box).forEach(i => { custom[i.dataset.cf] = i.value; });
-    return { fields, custom, description: $('#edDesc', box).innerHTML, tags: t0 };
+    return { fields, custom, description: (isNew ? '<p></p>' : (p.description || '')), tags: t0 };
   }
   function validate(data) {
     let ok = true;
