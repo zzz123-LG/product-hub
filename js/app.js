@@ -67,7 +67,7 @@ const ROLES = {
   admin: '管理员', reviewer: '审核者', editor: '编辑者', writer: '填写者', viewer: '查看者',
 };
 const USERS = [
-  { name: '楼洋昕', role: 'admin' },
+  { name: 'admin123', role: 'admin' },
   { name: '张国焘', role: 'reviewer' },
   { name: '任旭岩', role: 'editor' },
   { name: '李宇翔', role: 'writer' },
@@ -83,9 +83,7 @@ const NAVS = [
   { id: 'accessories', label: '配件定价', group: '核心模块', badge: 'acc' },
   { id: 'trend', label: '价格趋势', group: '核心模块' },
   { id: 'import', label: '导入识别', group: '治理与集成', badge: 'rec' },
-  { id: 'review', label: '审核中心', group: '治理与集成', badge: 'pend', need: ['reviewer', 'admin'] },
   { id: 'quality', label: '数据质量', group: '治理与集成' },
-  { id: 'settings', label: '数据字典', group: '治理与集成', need: ['admin'] },
   { id: 'bin', label: '回收站', group: '治理与集成', need: ['admin'] },
 ];
 const VIEW_ALIAS = {}; // 视图均独立
@@ -231,7 +229,7 @@ function persistLocal() { try { localStorage.setItem(LS_KEY, JSON.stringify(DB))
 function saveDB() { persistLocal(); if (typeof cloudPushDebounced === 'function') cloudPushDebounced(); }
 
 /* ---------------- 权限 ---------------- */
-let ME = { name: '楼洋昕', role: 'admin' };
+let ME = { name: 'admin123', role: 'admin' };
 const can = (action) => {
   const r = ME.role;
   const m = {
@@ -247,6 +245,38 @@ const can = (action) => {
   };
   return m[action] !== undefined ? m[action] : false;
 };
+
+/* PDF → rows：pdf.js 抽取文字，按 y 坐标聚合成行、按 x 间隔切列（供上传识别复用） */
+async function pdfToRows(file) {
+  if (typeof pdfjsLib === 'undefined') throw new Error('PDF 解析库（CDN）加载失败，请检查网络');
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+  const buf = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+  const rows = [];
+  for (let p = 1; p <= pdf.numPages; p++) {
+    const tc = await (await pdf.getPage(p)).getTextContent();
+    const lines = new Map();
+    tc.items.forEach(it => {
+      if (!it.str || !it.str.trim()) return;
+      const y = Math.round(it.transform[5] / 3) * 3;
+      if (!lines.has(y)) lines.set(y, []);
+      lines.get(y).push(it);
+    });
+    [...lines.entries()].sort((a, b) => b[0] - a[0]).forEach(([, items]) => {
+      items.sort((a, b) => a.transform[4] - b.transform[4]);
+      let line = '', prevEnd = null;
+      for (const it of items) {
+        const x = it.transform[4], end = x + (it.width || it.str.length * 6);
+        if (prevEnd !== null && x - prevEnd > 10) line += '	';
+        else if (line) line += ' ';
+        line += it.str.trim();
+        prevEnd = end;
+      }
+      if (line.trim()) rows.push(line.split('	').map(s => s.trim()));
+    });
+  }
+  return rows;
+}
 
 /* ---------------- 导航 ---------------- */
 let currentView = 'dashboard';
@@ -1375,8 +1405,8 @@ function openEditor(p) {
         <div class="dropzone" id="edDropzone">
           <div class="dz-arrow">↑</div>
           <div class="dz-main">点击上传，或将文件拖拽到此处</div>
-          <div class="dz-sub">支持 Excel (xlsx) / CSV / 文本 · 自动识别「型号 / 系列 / 品类 / 价格」等字段</div>
-          <input type="file" id="edFileInput" accept=".xlsx,.xls,.csv" hidden>
+          <div class="dz-sub">支持 Excel (xlsx) / CSV / PDF · 自动识别「型号 / 系列 / 品类 / 价格」等字段</div>
+          <input type="file" id="edFileInput" accept=".xlsx,.xls,.csv,.pdf" hidden>
         </div>
         <div class="upload-foot">识别后可直接逐行编辑：<button class="link-btn" id="skipUpload">也可以跳过上传，直接手动录入 →</button></div>
       </div>` : ''}
@@ -1397,7 +1427,6 @@ function openEditor(p) {
     </div>
     <div class="modal-foot">
       <button class="btn" data-x="cancel">取消</button>
-      ${!isNew ? `<button class="btn" data-x="submitReview" title="提交审核而不直接发布">提交审核</button>` : ''}
       <button class="btn primary" data-x="save" ${isNew ? 'style="display:none"' : ''}>${can('directPublish') ? '保存并发布' : '保存并提交审核'}</button>
     </div>`;
   modal.classList.add('open');
@@ -1426,49 +1455,54 @@ function openEditor(p) {
   }
   function parseNewFile(file) {
     if (!file) return;
-    if (!/\.(xlsx|xls|csv)$/i.test(file.name)) { toast('仅支持 Excel/CSV 文件（演示版）', 'err'); return; }
+    if (!/\.(xlsx|xls|csv|pdf)$/i.test(file.name)) { toast('仅支持 Excel / CSV / PDF 文件', 'err'); return; }
+    if (/\.pdf$/i.test(file.name)) { pdfToRows(file).then(rows => recognizeRows(file.name, rows)).catch(err => toast('PDF 解析失败：' + err.message, 'err')); return; }
     if (typeof XLSX === 'undefined') { toast('表格解析库（CDN）加载失败，请检查网络', 'err'); return; }
     const reader = new FileReader();
     reader.onload = (e) => {
       try {
         const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array', cellDates: true });
         const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '', raw: false });
-        // 找表头行
-        let headerRow = -1, header = [];
-        for (let i = 0; i < Math.min(rows.length, 12); i++) {
-          const joined = rows[i].map(c => String(c)).join('|');
-          if (/型号|产品名称|SKU/.test(joined)) { headerRow = i; header = rows[i].map(c => String(c).replace(/\s+/g, '')); break; }
-        }
-        if (headerRow < 0) { headerRow = 0; header = rows[0].map(c => String(c)); }
-        const map = {};
-        header.forEach((h, idx) => {
-          if (!h) return;
-          for (const [field, hints] of Object.entries(COL_HINTS)) {
-            if (map[field] !== undefined) continue;
-            if (hints.some(t => h.toLowerCase().includes(t.toLowerCase()))) map[field] = idx;
-          }
-        });
-        // 取第一条有效数据行
-        for (let i = headerRow + 1; i < rows.length; i++) {
-          const get = (field) => map[field] !== undefined ? String(rows[i][map[field]] ?? '').trim() : '';
-          const model = get('model');
-          if (!model || !/[A-Za-z0-9]/.test(model)) continue;
-          FIELD_KEYS.forEach(k => { const v = get(k); if (v && v !== '/' && v !== '-') f0[k] = v; });
-          if (/^\d{5}$/.test(f0.launchDate || '')) {
-            const d = new Date(Date.UTC(1899, 11, 30) + Number(f0.launchDate) * 864e5);
-            const p2 = (n) => String(n).padStart(2, '0');
-            f0.launchDate = `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())}`;
-          }
-          if (f0.priceNormal && !isNaN(String(f0.priceNormal).replace(/[,¥]/g, ''))) f0.priceNormal = Number(String(f0.priceNormal).replace(/[,¥]/g, ''));
-          renderForm(); renderCF();
-          switchTab('form');
-          toast(`已识别「${file.name}」第 ${i + 1} 行数据并带入表单，请核对后保存`, 'ok');
-          return;
-        }
-        toast('未识别到有效数据行（需包含"型号"列且含字母/数字）', 'err');
+        recognizeRows(file.name, rows);
       } catch (err) { toast('文件解析失败：' + err.message, 'err'); }
     };
     reader.readAsArrayBuffer(file);
+  }
+
+  function recognizeRows(fileName, rows) {
+    // 找表头行
+    let headerRow = -1, header = [];
+    for (let i = 0; i < Math.min(rows.length, 12); i++) {
+      const joined = rows[i].map(c => String(c)).join('|');
+      if (/型号|产品名称|SKU/.test(joined)) { headerRow = i; header = rows[i].map(c => String(c).replace(/\s+/g, '')); break; }
+    }
+    if (headerRow < 0) { headerRow = 0; header = rows[0].map(c => String(c)); }
+    const map = {};
+    header.forEach((h, idx) => {
+      if (!h) return;
+      for (const [field, hints] of Object.entries(COL_HINTS)) {
+        if (map[field] !== undefined) continue;
+        if (hints.some(t => h.toLowerCase().includes(t.toLowerCase()))) map[field] = idx;
+      }
+    });
+    // 取第一条有效数据行
+    for (let i = headerRow + 1; i < rows.length; i++) {
+      const get = (field) => map[field] !== undefined ? String(rows[i][map[field]] ?? '').trim() : '';
+      const model = get('model');
+      if (!model || !/[A-Za-z0-9]/.test(model)) continue;
+      FIELD_KEYS.forEach(k => { const v = get(k); if (v && v !== '/' && v !== '-') f0[k] = v; });
+      if (/^\d{5}$/.test(f0.launchDate || '')) {
+        const d = new Date(Date.UTC(1899, 11, 30) + Number(f0.launchDate) * 864e5);
+        const p2 = (n) => String(n).padStart(2, '0');
+        f0.launchDate = `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())}`;
+      }
+      if (f0.priceNormal && !isNaN(String(f0.priceNormal).replace(/[,¥]/g, ''))) f0.priceNormal = Number(String(f0.priceNormal).replace(/[,¥]/g, ''));
+      renderForm(); renderCF();
+      switchTab('form');
+      toast(`已识别「${fileName}」第 ${i + 1} 行数据并带入表单，请核对后保存`, 'ok');
+      return;
+    }
+    toast('未识别到有效数据行（需包含"型号"列且含字母/数字）', 'err');
   }
 
   function renderForm() {
@@ -1564,7 +1598,7 @@ function openEditor(p) {
     return null;
   }
 
-  function applySave(submitReview) {
+  function applySave(forcePending) {
     const data = collect();
     if (!validate(data)) return toast('请检查必填项与格式', 'err');
     const dup = dupWarning(data.fields.model);
@@ -1574,7 +1608,7 @@ function openEditor(p) {
       const np = {
         id: 'P' + uid().toUpperCase().slice(-6), fields: data.fields, custom: data.custom,
         description: data.description, tags: data.tags, attachments: [], comments: [], versions: [],
-        recordStatus: submitReview ? 'pending' : (can('directPublish') ? 'published' : 'pending'),
+        recordStatus: forcePending || !can('directPublish') ? 'pending' : 'published',
         subscribers: [ME.name], createdAt: now().slice(0, 10),
         updatedAt: now(), updatedBy: ME.name,
       };
@@ -1608,7 +1642,6 @@ function openEditor(p) {
     }
   }
   box.querySelector('[data-x="save"]').onclick = () => applySave(false);
-  box.querySelector('[data-x="submitReview"]')?.addEventListener('click', () => applySave(true));
 }
 function notifyReviewers(p, text) {
   DB.users.filter(u => u.role === 'reviewer' || u.role === 'admin').forEach(u => {
@@ -1720,14 +1753,14 @@ function renderImport() {
   const pend = DB.recQueue.filter(r => r.status === 'pending');
   const done = DB.recLog;
   el.innerHTML = `
-    <div class="page-head"><div><h1>导入识别</h1><div class="sub">上传 Excel/CSV → 自动抽取字段 → 人工校对确认后入库（识别不直接生效）</div></div></div>
+    <div class="page-head"><div><h1>导入识别</h1><div class="sub">上传 Excel/CSV/PDF → 自动抽取字段 → 人工校对确认后入库（识别不直接生效）</div></div></div>
     <div class="card" style="padding:18px;margin-bottom:16px">
       <div class="dropzone" id="dropzone">
         <div class="big">—</div>
         <p><b>点击选择或拖拽文件到此处</b></p>
-        <p style="font-size:.82rem">支持 .xlsx / .xls / .csv（Excel 与 PDF/图片识别需配合 OCR 服务，前端演示版支持表格文件直读）</p>
+        <p style="font-size:.82rem">支持 .xlsx / .xls / .csv / .pdf（PDF 自动抽取文字与表格，无需 OCR）</p>
       </div>
-      <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" hidden>
+      <input type="file" id="fileInput" accept=".xlsx,.xls,.csv,.pdf" hidden>
       <div id="mapArea"></div>
     </div>
     <div class="card" style="padding:16px;margin-bottom:16px">
@@ -1760,7 +1793,8 @@ function renderImport() {
   function handleFiles(files) {
     const file = files[0];
     if (!file) return;
-    if (!/\.(xlsx|xls|csv)$/i.test(file.name)) { toast('仅支持 Excel/CSV 文件（演示版）', 'err'); return; }
+    if (!/\.(xlsx|xls|csv|pdf)$/i.test(file.name)) { toast('仅支持 Excel / CSV / PDF 文件', 'err'); return; }
+    if (/\.pdf$/i.test(file.name)) { pdfToRows(file).then(rows => buildMapping(file.name, rows)).catch(err => toast('PDF 解析失败：' + err.message, 'err')); return; }
     if (typeof XLSX === 'undefined') { toast('表格解析库（CDN）加载失败，请检查网络', 'err'); return; }
     const reader = new FileReader();
     reader.onload = (e) => {
