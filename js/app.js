@@ -249,7 +249,7 @@ const can = (action) => {
 /* PDF → rows：pdf.js 抽取文字，按 y 坐标聚合成行、按 x 间隔切列（供上传识别复用） */
 async function pdfToRows(file) {
   if (typeof pdfjsLib === 'undefined') throw new Error('PDF 解析库（CDN）加载失败，请检查网络');
-  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'js/vendor/pdf.worker.min.js';
   const buf = await file.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
   const rows = [];
